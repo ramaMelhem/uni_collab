@@ -1,4 +1,3 @@
-// Custom Error Class
 class AppError extends Error {
     constructor(message, statusCode) {
         super(message);
@@ -8,13 +7,11 @@ class AppError extends Error {
     }
 }
 
-// Global Error Handler
 const globalErrorHandler = (err, req, res, next) => {
     err.statusCode = err.statusCode || 500;
     
-    // Log error
     console.error('═══════════════════════════════════════');
-    console.error('🔴 ERROR:', err.message);
+    console.error(' ERROR:', err.message);
     console.error('Path:', req.originalUrl);
     console.error('Method:', req.method);
     console.error('Time:', new Date().toISOString());
@@ -23,7 +20,6 @@ const globalErrorHandler = (err, req, res, next) => {
     }
     console.error('═══════════════════════════════════════');
     
-    // Handle specific database errors
     if (err.code === 'ER_DUP_ENTRY') {
         return res.status(409).json({
             success: false,
@@ -52,7 +48,6 @@ const globalErrorHandler = (err, req, res, next) => {
         });
     }
     
-    // Handle JWT errors
     if (err.name === 'JsonWebTokenError') {
         return res.status(401).json({
             success: false,
@@ -67,7 +62,6 @@ const globalErrorHandler = (err, req, res, next) => {
         });
     }
     
-    // Default error response
     res.status(err.statusCode).json({
         success: false,
         message: err.message || 'Something went wrong',

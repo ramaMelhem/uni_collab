@@ -1,4 +1,5 @@
 const Project = require('../models/ProjectModel');
+const fs = require('fs');
 
 const validateProjectData = (data, isUpdate = false) => {
     const errors = [];
@@ -73,6 +74,13 @@ exports.create = async (req, res) => {
             });
         }
 
+        
+        let filePath = null;
+        if (req.file) {
+            filePath = req.file.path; 
+            console.log(' File uploaded:', req.file.filename);
+        }
+
         const result = await Project.create({ 
             title, 
             description, 
@@ -81,16 +89,30 @@ exports.create = async (req, res) => {
             status, 
             deadline, 
             requirements, 
-            visibility 
+            visibility,
+            file_path: filePath 
         });
         
         res.status(201).json({ 
             success: true,
-            data: { id: result.id },
+            data: { 
+                id: result.id,
+                file: req.file ? {
+                    filename: req.file.filename,
+                    path: req.file.path,
+                    size: req.file.size,
+                    mimetype: req.file.mimetype
+                } : null
+            },
             message: 'Project created successfully' 
         });
     } catch (error) {
         console.error('Create project error:', error);
+        
+        
+        if (req.file) {
+            fs.unlinkSync(req.file.path);
+        }
         
         if (error.code === 'ER_NO_REFERENCED_ROW') {
             return res.status(400).json({

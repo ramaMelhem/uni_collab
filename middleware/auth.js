@@ -1,5 +1,4 @@
-const jwt = require('jsonwebtoken');
-
+const jwtUtils = require('../utils/jwt');
 exports.authenticate = (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
@@ -11,27 +10,14 @@ exports.authenticate = (req, res, next) => {
             });
         }
 
-        const token = authHeader.split(' ')[1];
-        
-        if (!token) {
-            return res.status(401).json({ 
-                success: false, 
-                message: 'Authentication required. Invalid token format.' 
-            });
-        }
-
-        // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        
-        // Add user data to request object
+        const token = jwtUtils.extractToken(authHeader);
+        const decoded = jwtUtils.verifyAccessToken(token);
         req.user = decoded;
         
-        // Log authentication (optional - remove in production)
-        console.log(`✅ User authenticated: ${decoded.email} (ID: ${decoded.id}, Role: ${decoded.role})`);
+        console.log(`User authenticated: ${decoded.email} (ID: ${decoded.id}, Role: ${decoded.role})`);
         
         next();
     } catch (error) {
-        // Handle specific JWT errors
         if (error.name === 'JsonWebTokenError') {
             return res.status(401).json({ 
                 success: false, 
@@ -42,11 +28,11 @@ exports.authenticate = (req, res, next) => {
         if (error.name === 'TokenExpiredError') {
             return res.status(401).json({ 
                 success: false, 
-                message: 'Token expired. Please log in again.' 
+                message: 'Token expired. Please log in again.',
+                code: 'TOKEN_EXPIRED'
             });
         }
         
-        // Generic error
         return res.status(401).json({ 
             success: false, 
             message: 'Authentication failed.',
@@ -55,9 +41,9 @@ exports.authenticate = (req, res, next) => {
     }
 };
 
+
 exports.authorize = (...roles) => {
     return (req, res, next) => {
-        // Check if user is authenticated
         if (!req.user) {
             return res.status(401).json({ 
                 success: false, 
@@ -65,7 +51,6 @@ exports.authorize = (...roles) => {
             });
         }
 
-        // Check if user has required role
         if (!roles.includes(req.user.role)) {
             return res.status(403).json({ 
                 success: false, 
@@ -73,9 +58,44 @@ exports.authorize = (...roles) => {
             });
         }
 
-        // Log authorization (optional - remove in production)
-        console.log(`✅ User authorized: ${req.user.email} (Role: ${req.user.role})`);
+        console.log(` User authorized: ${req.user.email} (Role: ${req.user.role})`);
         
         next();
     };
+};
+
+
+exports.optionalAuth = (req, res, next) => {
+    try {
+        const authHeader = req.headers.authorization;
+        
+        if (authHeader) {
+            const token = jwtUtils.extractToken(authHeader);
+            const decoded = jwtUtils.verifyAccessToken(token);
+            req.user = decoded;
+        }
+        
+        next();
+    } catch (error) {
+        next();
+    }
+};
+
+
+exports.checkOwnership = (req, res, next) => {
+    const resourceUserId = parseInt(req.params.id || req.params.userId);
+    const currentUserId = req.user.id;
+    
+    if (req.user.role === 'admin') {
+        return next();
+    }
+    
+    if (resourceUserId !== currentUserId) {
+        return res.status(403).json({
+            success: false,
+            message: 'Access denied. You can only access your own resources.'
+        });
+    }
+    
+    next();
 };

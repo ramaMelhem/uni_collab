@@ -1,0 +1,29 @@
+# Node modules
+node_modules/
+
+# Environment variables
+.env
+
+# Uploads (ignore all files but keep folder structure)
+uploads/*
+!uploads/.gitkeep
+!uploads/projects/
+!uploads/profiles/
+!uploads/documents/
+!uploads/images/
+uploads/projects/*
+!uploads/projects/.gitkeep
+uploads/profiles/*
+!uploads/profiles/.gitkeep
+uploads/documents/*
+!uploads/documents/.gitkeep
+uploads/images/*
+!uploads/images/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db

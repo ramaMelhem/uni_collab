@@ -118,29 +118,56 @@ const ProjectMember = {
         return rows[0];
     },
 
-        update: async (id, { role }) => {
-            const sql = `
-                UPDATE project_members 
-                SET role = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            `;
-            const [result] = await db.execute(sql, [role, id]);
-            return { affectedRows: result.affectedRows };
-        },
-    
-        updateRole: async (id, role) => {
-            const sql = `
-                UPDATE project_members
-                SET role = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            `;
-            const [result] = await db.execute(sql, [role, id]);
-            return { affectedRows: result.affectedRows };
-        },
-        delete: async (id) => {
-            const sql = `DELETE FROM project_members WHERE id = ?`;
-            const [result] = await db.execute(sql, [id]);
+    update: async (id, { role }) => {
+        const sql = `
+            UPDATE project_members 
+            SET role = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        `;
+        const [result] = await db.execute(sql, [role, id]);
         return { affectedRows: result.affectedRows };
-        },
-    };
-    module.exports = ProjectMember;
+    },
+
+    updateRole: async (id, role) => {
+        const sql = `
+            UPDATE project_members
+            SET role = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        `;
+        const [result] = await db.execute(sql, [role, id]);
+        return { affectedRows: result.affectedRows };
+    },
+
+    delete: async (id) => {
+        const sql = `DELETE FROM project_members WHERE id = ?`;
+        const [result] = await db.execute(sql, [id]);
+        return { affectedRows: result.affectedRows };
+    },
+
+    deleteByProjectAndStudent: async (project_id, student_id) => {
+        const sql = `DELETE FROM project_members WHERE project_id = ? AND student_id = ?`;
+        const [result] = await db.execute(sql, [project_id, student_id]);
+        return { affectedRows: result.affectedRows };
+    },
+
+    isMember: async (project_id, student_id) => {
+        const sql = `
+            SELECT 1 FROM project_members 
+            WHERE project_id = ? AND student_id = ?
+        `;
+        const [rows] = await db.execute(sql, [project_id, student_id]);
+        return rows.length > 0;
+    },
+
+    getMemberCountByProject: async (project_id) => {
+        const sql = `
+            SELECT COUNT(*) as count 
+            FROM project_members 
+            WHERE project_id = ?
+        `;
+        const [rows] = await db.execute(sql, [project_id]);
+        return rows[0].count;
+    }
+};
+
+module.exports = ProjectMember;

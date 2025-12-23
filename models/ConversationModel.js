@@ -32,7 +32,7 @@ const Conversation = {
                 c.*,
                 creator.name as creator_name,
                 creator.email as creator_email,
-                (SELECT COUNT(*) FROM conversation_participants WHERE conversation_id = c.id) as participant_count
+                (SELECT COUNT(*) FROM conversation_members WHERE conversation_id = c.id) as participant_count
             FROM conversations c
             JOIN users creator ON c.created_by = creator.id
             WHERE c.id = ?
@@ -46,7 +46,7 @@ const Conversation = {
             SELECT 
                 c.*,
                 creator.name as creator_name,
-                (SELECT COUNT(*) FROM conversation_participants WHERE conversation_id = c.id) as participant_count,
+                (SELECT COUNT(*) FROM conversation_members WHERE conversation_id = c.id) as participant_count,
                 (SELECT message_text FROM messages WHERE conversation_id = c.id ORDER BY sent_at DESC LIMIT 1) as last_message
             FROM conversations c
             JOIN users creator ON c.created_by = creator.id

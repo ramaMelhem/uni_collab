@@ -7,31 +7,26 @@ const socketIO = require('socket.io');
 const morgan = require('morgan');
 const db = require('./config/DB');
 const { authenticate } = require('./middleware/auth');
-const { globalErrorHandler, AppError } = require('./middleware/errorHandler');
+const { globalErrorHandler, AppError } = require('./middleware/errorhandler');
 
 const app = express();
 
-// ═══════════════════════════════════════════════════════
-// PROCESS ERROR HANDLERS (Must be at the top)
-// ═══════════════════════════════════════════════════════
 
 process.on('uncaughtException', (error) => {
-    console.error('💥 UNCAUGHT EXCEPTION! Shutting down...');
+    console.error('UNCAUGHT EXCEPTION! Shutting down...');
     console.error('Error:', error.name, error.message);
     console.error('Stack:', error.stack);
     process.exit(1);
 });
 
 process.on('unhandledRejection', (reason, promise) => {
-    console.error('💥 UNHANDLED REJECTION! Shutting down...');
+    console.error('UNHANDLED REJECTION! Shutting down...');
     console.error('Reason:', reason);
     console.error('Promise:', promise);
     process.exit(1);
 });
 
-// ═══════════════════════════════════════════════════════
-// SECURITY & MIDDLEWARE
-// ═══════════════════════════════════════════════════════
+
 
 app.use(cors({
     origin: [
@@ -48,16 +43,26 @@ app.use(cors({
 }));
 
 
-// Request logging middleware
+
 app.use((req, res, next) => {
     console.log(`${req.method} ${req.path}`);
     req.requestTime = new Date().toISOString();
     next();
 });
 
-// ═══════════════════════════════════════════════════════
-// HTTP SERVER & SOCKET.IO SETUP
-// ═══════════════════════════════════════════════════════
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+
+
+const path = require('path');
+const fs = require('fs');
+
+
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+
 
 const server = http.createServer(app);
 const io = socketIO(server, {
@@ -73,17 +78,17 @@ const io = socketIO(server, {
     }
 });
 
-// Socket.IO connection handling
+
 io.on('connection', (socket) => {
-    console.log('✅ User connected:', socket.id);
+    console.log(' User connected:', socket.id);
     
-    // Join conversation room
+
     socket.on('join_conversation', (conversationId) => {
         socket.join(`conversation_${conversationId}`);
         console.log(`User ${socket.id} joined conversation ${conversationId}`);
     });
     
-    // Send message
+
     socket.on('send_message', async (data) => {
         try {
             const Message = require('./models/MessagesModel');
@@ -95,7 +100,7 @@ io.on('connection', (socket) => {
         }
     });
     
-    // Typing indicator
+
     socket.on('typing', (data) => {
         socket.to(`conversation_${data.conversation_id}`).emit('user_typing', {
             userId: data.userId,
@@ -103,25 +108,23 @@ io.on('connection', (socket) => {
         });
     });
     
-    // Stop typing indicator
+
     socket.on('stop_typing', (data) => {
         socket.to(`conversation_${data.conversation_id}`).emit('user_stop_typing', {
             userId: data.userId
         });
     });
     
-    // Disconnect
+
     socket.on('disconnect', () => {
-        console.log('❌ User disconnected:', socket.id);
+        console.log(' User disconnected:', socket.id);
     });
 });
 
-// Make io accessible in routes
+
 app.set('io', io);
 
-// ═══════════════════════════════════════════════════════
-// IMPORT ROUTES
-// ═══════════════════════════════════════════════════════
+
 
 const userRoute = require('./routes/userRoute');
 const studentRoute = require('./routes/studentRoute');
@@ -133,18 +136,16 @@ const conversationRoute = require('./routes/conversationRoute');
 const conversationMemberRoute = require('./routes/conversationMemberRoute');
 const messageRoute = require('./routes/messageRoute');
 
-console.log('✅ Routes imported successfully');
+console.log(' Routes imported successfully');
 
-// ═══════════════════════════════════════════════════════
-// HEALTH CHECK & STATUS ROUTES (Public)
-// ═══════════════════════════════════════════════════════
+
 
 app.get('/', async (req, res) => {
     try {
         const [rows] = await db.execute("SELECT 1");
         res.json({ 
             success: true,
-            message: '✅ UniCollab API Server is running!',
+            message: ' UniCollab API Server is running!',
             database: 'Connected successfully!',
             timestamp: new Date().toISOString(),
             version: '1.0.0',
@@ -178,19 +179,19 @@ app.get('/api/status', (req, res) => {
     });
 });
 
-// ═══════════════════════════════════════════════════════
-// PUBLIC ROUTES (No Authentication Required)
-// ═══════════════════════════════════════════════════════
+
 
 const UserController = require('./controllers/UserController');
 
-// User registration and login (public)
+
 app.post('/api/user/register', UserController.create);
 app.post('/api/user/login', UserController.login);
+app.post('/api/user/refresh-token', UserController.refreshToken);
+app.post('/api/user/forgot-password', UserController.forgotPassword);
+app.post('/api/user/reset-password', UserController.resetPassword);
+app.get('/api/user/verify-email', UserController.verifyEmail);
+app.post('/api/user/resend-verification', UserController.resendVerification);
 
-// ═══════════════════════════════════════════════════════
-// PROTECTED ROUTES (Authentication Required)
-// ═══════════════════════════════════════════════════════
 
 app.use('/api/user', authenticate, userRoute);
 app.use('/api/student', authenticate, studentRoute);
@@ -202,23 +203,32 @@ app.use('/api/conversation', authenticate, conversationRoute);
 app.use('/api/conversation-member', authenticate, conversationMemberRoute);
 app.use('/api/message', authenticate, messageRoute);
 
-console.log('✅ All routes registered');
+console.log(' All routes registered');
 
-// ═══════════════════════════════════════════════════════
-// ERROR HANDLING (Must be after all routes)
-// ═══════════════════════════════════════════════════════
 
-// Handle 404 - Route not found
+app.use(require('./middleware/upload').handleMulterError);
+
+
+
+const clientBuildPath = path.join(__dirname, 'uni', 'build');
+if (fs.existsSync(clientBuildPath)) {
+    app.use(express.static(clientBuildPath));
+
+    app.get('*', (req, res, next) => {
+        if (req.originalUrl.startsWith('/api') || req.originalUrl.startsWith('/uploads')) {
+            return next();
+        }
+        res.sendFile(path.join(clientBuildPath, 'index.html'));
+    });
+}
+
+
 app.all('*', (req, res, next) => {
     next(new AppError(`Route ${req.originalUrl} not found`, 404));
 });
 
-// Global error handler
-app.use(globalErrorHandler);
 
-// ═══════════════════════════════════════════════════════
-// START SERVER
-// ═══════════════════════════════════════════════════════
+app.use(globalErrorHandler);
 
 const PORT = process.env.PORT || 5000;
 const HOST = process.env.HOST || 'localhost';
@@ -226,15 +236,15 @@ const HOST = process.env.HOST || 'localhost';
 server.listen(PORT, HOST, () => {
     console.log(`
     ═══════════════════════════════════════════════════════
-    🚀 UniCollab Server Started Successfully!
+        UniCollab Server Started Successfully!
     ═══════════════════════════════════════════════════════
-    🌐 Server URL:        http://${HOST}:${PORT}
-    📝 Environment:       ${process.env.NODE_ENV || 'development'}
-    🔌 Socket.IO:         Enabled
-    🔐 Authentication:    Enabled (except /register & /login)
-    ⏰ Started at:        ${new Date().toISOString()}
+        Server URL:        http://${HOST}:${PORT}
+        Environment:       ${process.env.NODE_ENV || 'development'}
+        Socket.IO:         Enabled
+        Authentication:    Enabled (except /register & /login)
+        Started at:        ${new Date().toISOString()}
     ═══════════════════════════════════════════════════════
-    📚 Available Endpoints:
+    Available Endpoints:
     
     PUBLIC (No Auth):
     ├─ Health Check:      GET  /
@@ -256,22 +266,19 @@ server.listen(PORT, HOST, () => {
     `);
 });
 
-// ═══════════════════════════════════════════════════════
-// GRACEFUL SHUTDOWN HANDLERS
-// ═══════════════════════════════════════════════════════
 
 process.on('SIGINT', () => {
-    console.log('\n👋 SIGINT received. Shutting down gracefully...');
+    console.log('\n SIGINT received. Shutting down gracefully...');
     server.close(() => {
-        console.log('✅ Server closed successfully');
+        console.log(' Server closed successfully');
         process.exit(0);
     });
 });
 
 process.on('SIGTERM', () => {
-    console.log('\n👋 SIGTERM received. Shutting down gracefully...');
+    console.log('\n SIGTERM received. Shutting down gracefully...');
     server.close(() => {
-        console.log('✅ Server closed successfully');
+        console.log(' Server closed successfully');
         process.exit(0);
     });
 });

@@ -1,28 +1,29 @@
 const nodemailer = require('nodemailer');
 
-// Create transporter
+
 const transporter = nodemailer.createTransport({
-    service: 'gmail', // or 'outlook', 'yahoo', etc.
+    service: 'gmail',
     auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASSWORD
+        user: process.env.EMAIL_USER || 'your-email@gmail.com',
+        pass: process.env.EMAIL_PASSWORD || 'your-app-password'
     }
 });
 
-// Test connection
-transporter.verify((error, success) => {
-    if (error) {
-        console.error('❌ Email service error:', error);
-    } else {
-        console.log('✅ Email service ready');
-    }
-});
+if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+    transporter.verify((error, success) => {
+        if (error) {
+            console.error(' Email service error:', error.message);
+        } else {
+            console.log(' Email service ready');
+        }
+    });
+} else {
+    console.log(' Email credentials not set — skipping email service verification');
+}
 
-/**
- * Send verification email
- */
+
 exports.sendVerificationEmail = async (email, name, verificationToken) => {
-    const verificationUrl = `${process.env.FRONTEND_URL}/verify-email?token=${verificationToken}`;
+    const verificationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/verify-email?token=${verificationToken}`;
     
     const mailOptions = {
         from: `"UniCollab" <${process.env.EMAIL_USER}>`,
@@ -75,19 +76,17 @@ exports.sendVerificationEmail = async (email, name, verificationToken) => {
 
     try {
         await transporter.sendMail(mailOptions);
-        console.log(`✅ Verification email sent to: ${email}`);
+        console.log(` Verification email sent to: ${email}`);
         return { success: true };
     } catch (error) {
-        console.error('❌ Email sending failed:', error);
+        console.error(' Email sending failed:', error.message);
         return { success: false, error: error.message };
     }
 };
 
-/**
- * Send password reset email
- */
+
 exports.sendPasswordResetEmail = async (email, name, resetToken) => {
-    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
     
     const mailOptions = {
         from: `"UniCollab" <${process.env.EMAIL_USER}>`,
@@ -127,7 +126,7 @@ exports.sendPasswordResetEmail = async (email, name, resetToken) => {
                         <p>Or copy and paste this link in your browser:</p>
                         <p style="word-break: break-all; color: #f44336;">${resetUrl}</p>
                         <p><strong>This link will expire in 1 hour.</strong></p>
-                        <p>If you didn't request a password reset, please ignore this email or contact support if you have concerns.</p>
+                        <p>If you didn't request a password reset, please ignore this email.</p>
                     </div>
                     <div class="footer">
                         <p>&copy; ${new Date().getFullYear()} UniCollab. All rights reserved.</p>
@@ -143,14 +142,11 @@ exports.sendPasswordResetEmail = async (email, name, resetToken) => {
         console.log(`✅ Password reset email sent to: ${email}`);
         return { success: true };
     } catch (error) {
-        console.error('❌ Email sending failed:', error);
+        console.error('❌ Email sending failed:', error.message);
         return { success: false, error: error.message };
     }
 };
 
-/**
- * Send welcome email (after verification)
- */
 exports.sendWelcomeEmail = async (email, name) => {
     const mailOptions = {
         from: `"UniCollab" <${process.env.EMAIL_USER}>`,
@@ -180,7 +176,7 @@ exports.sendWelcomeEmail = async (email, name) => {
             <body>
                 <div class="container">
                     <div class="header">
-                        <h1>🎉 Welcome to UniCollab!</h1>
+                        <h1> Welcome to UniCollab!</h1>
                     </div>
                     <div class="content">
                         <h2>Hi ${name},</h2>
@@ -192,7 +188,7 @@ exports.sendWelcomeEmail = async (email, name) => {
                             <li>Share ideas and resources</li>
                             <li>Get feedback on your work</li>
                         </ul>
-                        <a href="${process.env.FRONTEND_URL}/login" class="button">Get Started</a>
+                        <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/login" class="button">Get Started</a>
                         <p>If you have any questions, feel free to contact our support team.</p>
                     </div>
                     <div class="footer">
@@ -206,10 +202,10 @@ exports.sendWelcomeEmail = async (email, name) => {
 
     try {
         await transporter.sendMail(mailOptions);
-        console.log(`✅ Welcome email sent to: ${email}`);
+        console.log(`Welcome email sent to: ${email}`);
         return { success: true };
     } catch (error) {
-        console.error('❌ Email sending failed:', error);
+        console.error(' Email sending failed:', error.message);
         return { success: false, error: error.message };
     }
 };
